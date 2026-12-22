@@ -1,0 +1,15 @@
+# Never commit the game
+*.lha
+*.lzh
+*.adf
+Disk.*
+*.slave
+
+# Build output (also holds the local game copy)
+bin/
+dist/
+third_party/
+
+# Runtime files
+*.state
+screenshot_*.bmp
