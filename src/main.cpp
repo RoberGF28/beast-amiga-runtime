@@ -43,10 +43,13 @@ static int fail(const std::string& text) {
 
 int main(int argc, char** argv) {
     fs::path game;
-    int testFrames = 0;                 // --test N out.bmp: run N frames, save the window's picture, quit
-    fs::path testShot;
+    // --test N out.bmp [--state file]: run up to frame N, save the window's picture, quit. With a
+    // state, start from it and press fire for a moment.
+    int testFrames = 0;
+    fs::path testShot, testState;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--test") && i + 2 < argc) { testFrames = atoi(argv[i + 1]); testShot = fs::u8path(argv[i + 2]); i += 2; }
+        else if (!strcmp(argv[i], "--state") && i + 1 < argc) testState = fs::u8path(argv[++i]);
         else game = fs::u8path(argv[i]);
     }
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
@@ -65,6 +68,9 @@ int main(int argc, char** argv) {
         if (!readLha(readFile(game), files, err) || !m->load(std::move(files), err))
             return fail("Could not load " + game.filename().u8string() + ":\n" + (err.empty() ? "the archive is empty" : err));
     }
+
+    if (!testState.empty() && !m->loadState(readFile(testState))) return fail("Could not load the test state");
+    const uint32_t testStart = m->frame;
 
     SDL_Rect usable{0, 0, 1920, 1080};
     SDL_GetDisplayUsableBounds(0, &usable);
@@ -147,6 +153,7 @@ int main(int argc, char** argv) {
                  btn(SDL_CONTROLLER_BUTTON_B) || btn(SDL_CONTROLLER_BUTTON_X) || btn(SDL_CONTROLLER_BUTTON_Y);
         if (u && d) u = d = false;      // a real joystick cannot do this
         if (l && r) l = r = false;
+        if (!testState.empty() && m->frame - testStart < 30) f = true;
         m->joy = uint8_t(u | d << 1 | l << 2 | r << 3 | f << 4);
         bool fast = k[SDL_SCANCODE_TAB] || btn(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
 
@@ -157,7 +164,16 @@ int main(int argc, char** argv) {
         int n = int(due);
         due -= n;
         n = fast ? 4 : std::min(n, 4);
-        for (int i = 0; i < n && !m->halted; i++) m->runFrame();
+        if (m->waiting()) {
+            // Skip through the wait: no drawing, no sound, and a pause after every slice so the
+            // window stays responsive.
+            m->drawing = false;
+            const Uint64 end = now + freq * 12 / 1000;
+            while (m->waiting() && SDL_GetPerformanceCounter() < end) m->runFrame();
+            m->drawing = true;
+            m->sound.clear();
+            due = 0;
+        } else for (int i = 0; i < n && !m->halted && !m->waiting(); i++) m->runFrame();
         if (fast) due = 0;
 
         if (audio && !m->sound.empty()) {

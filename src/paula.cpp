@@ -48,6 +48,7 @@ void Amiga::audioTick() {
 
 void Amiga::audioSample() {
     double in[2] = {accL / accN / 16384.0, accR / accN / 16384.0};
+    if (in[0] > 0.002 || in[0] < -0.002 || in[1] > 0.002 || in[1] < -0.002) loud = true;
     accL = accR = 0; accN = 0;
     bool filter = !(cia[0].pra & 2);
     for (int c = 0; c < 2; c++) {

@@ -29,6 +29,13 @@ to the exe.
 | F12              | Screenshot (BMP)                      |
 | Tab (hold), RB   | Fast forward                          |
 
+## Loading
+
+The last intro picture (red landscape, two beasts) waits for **fire**, as on the Amiga.
+The original then takes about 21 seconds to fade its music and unpack the game. The
+runtime skips through that music fade and through silent black loading screens, so it
+takes about 4 seconds. Nothing else is sped up. Hold Tab to hurry the rest of the intro.
+
 ## How it works
 
 - `m68k.cpp`: 68000 interpreter; its timing comes from its bus accesses.

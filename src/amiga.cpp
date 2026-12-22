@@ -18,13 +18,21 @@ void Amiga::halt(const std::string& why) {
 }
 
 void Amiga::runFrame() {
-    frameDone = false;
+    frameDone = lit = loud = false;
     while (!frameDone) {
         if (trace) fprintf(stderr, "%06X %04X d0=%08X d1=%08X a0=%08X a1=%08X a7=%08X sr=%04X v=%d\n", cpu.pc, peek16(cpu.pc),
                            cpu.d[0], cpu.d[1], cpu.a[0], cpu.a[1], cpu.a[7], cpuSR(*this), v);
         cpuStep(*this);
         instructions++;
     }
+    quietFrames = lit || loud ? 0 : quietFrames + 1;
+}
+
+bool Amiga::waiting() const {
+    if (halted) return false;
+    // tst.b $af0 / bne: the title screen's loop until the music has faded.
+    if ((cpu.pc == 0x6844C || cpu.pc == 0x68450) && peek32(0x6844C) == 0x4A380AF0 && peek16(0x68450) == 0x66FA) return true;
+    return quietFrames >= 5;
 }
 
 int Amiga::irqLevel() const {
@@ -122,7 +130,7 @@ bool Amiga::tick(bool cpuWants) {
         bool yield = cpuWants && cpuWait >= 3 && !dma(DMA_PRI);
         if (!busy && !yield) busy = blitterSlot();
     }
-    pixels();
+    if (drawing) pixels();
     audioTick();
     if (++eclk == 5) { eclk = 0; ciaTick(); }
     cck++;
@@ -145,6 +153,8 @@ void Amiga::lineStart() {
     if (!(ve & 0x80)) ve |= 0x100;
     if (v == vs) vdiw = true;
     if (v == ve) vdiw = false;
+    if (color[0]) lit = true;
+    else if (dma(DMA_BPL) || dma(DMA_SPR)) for (uint16_t c : color) if (c) lit = true;
     fetching = false;
     hdiw = false;
     ham = 0;
@@ -245,6 +255,15 @@ void Amiga::pixels() {
     if (planes > 6) planes = 6;
     const int m = hi ? 7 : 15, ds = diwstrt & 0xFF, de = (diwstop & 0xFF) | 0x100;
     uint32_t* out = &fb[size_t(v) * W + h * 4];
+
+    // Border: nothing but the background colour. Drawing proper resumes 16 pixels before the
+    // window opens, which is enough to shift out anything left in the bitplanes and sprites.
+    const int x0 = h * 2;
+    if (!vdiw || (!hdiw && !latchIn && !pend[0] && !pend[1] && (x0 + 1 < ds - 16 || (x0 > de && x0 > ds)))) {
+        out[0] = out[1] = out[2] = out[3] = rgb(color[0]);
+        if (!vdiw) { latchIn = 0; pend[0] = pend[1] = false; }
+        return;
+    }
     for (int k = 0; k < 2; k++, out += 2) {
         const int px = h * 2 + k, at = px - 1;
         // A fetched word becomes loadable 3 pixels after its last plane arrives; until then a long

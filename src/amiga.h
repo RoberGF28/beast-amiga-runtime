@@ -94,6 +94,11 @@ public:
     void runFrame();
     void key(uint8_t code, bool down);
 
+    // True while the game only makes the player wait: loading behind a silent black screen, or
+    // fading the title music out after fire. Frames can then run with drawing off, much faster.
+    bool waiting() const;
+    bool drawing = true;                    // change it between frames only
+
     // Save states: a copy of AmigaState behind a short header.
     void saveState(std::vector<uint8_t>& out) const;
     bool loadState(const std::vector<uint8_t>& in);
@@ -126,6 +131,8 @@ private:
     std::vector<LhaFile> files;
     std::vector<uint8_t> slave;
     bool frameDone = false;
+    bool lit = false, loud = false;         // this frame showed or played something
+    int quietFrames = 0;
     double sndPos = 0, accL = 0, accR = 0;
     int accN = 0;
     double lp[2] = {0, 0}, led[2][4] = {};
