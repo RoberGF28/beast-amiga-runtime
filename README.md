@@ -3,8 +3,8 @@
 A small, dedicated Amiga 500 runtime for Windows that plays your own copy of
 *Shadow of the Beast* (Psygnosis, 1989) as a native program. It contains no game
 data and needs no Kickstart ROM. The game runs unmodified in look and play:
-no filters, no effects, no cheats. The one exception is the opening "Psygnosis presents"
-picture, which is shown redrawn in high resolution (see below).
+no filters, no effects, no cheats. What differs is the 16:9 picture and the intro: the
+"Psygnosis presents" picture is redrawn in high resolution and two others are left out.
 
 ## Running
 
@@ -32,10 +32,17 @@ to the exe.
 
 ## Loading
 
-The last intro picture (red landscape, two beasts) waits for **fire**, as on the Amiga.
-The original then takes about 21 seconds to fade its music and unpack the game. The
-runtime skips through that music fade and through silent black loading screens, so it
-takes about 4 seconds. Nothing else is sped up. Hold Tab to hurry the rest of the intro.
+Two pictures of the original intro are left out: "An Amiga game by Reflections" and the
+red landscape with two beasts, where the Amiga waited for **fire**. The runtime recognises
+them, keeps the screen black, hurries through and presses fire itself, so the game starts
+on its own. The original then takes about 21 seconds to fade its music and unpack the game;
+the runtime skips through that too, and through silent black loading screens. Nothing else
+is sped up. Hold Tab to hurry the rest of the intro.
+
+## Picture
+
+The game's 320 x 200 pixels fill a 16:9 picture, in the window and fullscreen. That makes
+them 11% wider than high; on a PAL television they were about 7% wider. Nothing is cut off.
 
 ## The opening picture
 
@@ -60,6 +67,7 @@ sphere with Blender, `letters.py` draws the lettering.
 - `lha.cpp`: the archive reader.
 - `presents.cpp`: recognises the opening picture and scales its replacement
   (`stb_image.h`, public domain, reads the JPEG).
+- `skip.cpp`: recognises the two intro pictures that are left out.
 - `main.cpp`: the window, sound output and controls (SDL2).
 
 The WHDLoad loader makes some changes of its own to the 1989 program: it loads from

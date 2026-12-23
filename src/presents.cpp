@@ -101,7 +101,6 @@ bool Presents::match(const uint32_t* screen, int pitch, float& gain) {
         if (ab / aa < bestGain * .65 || ab / aa > bestGain * 1.5) return false;
     }
     gain = float(std::min(1.0, bestGain));
-    if (blend == 0) { dx = bx; dy = by; }                               // keep still once shown
     return true;
 }
 
