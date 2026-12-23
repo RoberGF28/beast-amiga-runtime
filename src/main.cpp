@@ -7,8 +7,8 @@
 #include <iterator>
 #include <memory>
 #include "amiga.h"
-#include "presents.h"
-#include "skip.h"
+#include "hires.h"
+#include "pictures.h"
 
 namespace fs = std::filesystem;
 
@@ -57,7 +57,7 @@ int main(int argc, char** argv) {
         else game = fs::u8path(argv[i]);
     }
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "linear");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER)) return fail(SDL_GetError());
     char* base = SDL_GetBasePath();
     fs::path dir = base ? fs::u8path(base) : fs::path(".");
@@ -85,17 +85,14 @@ int main(int argc, char** argv) {
     SDL_Renderer* ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     if (!ren) ren = SDL_CreateRenderer(win, -1, 0);
     if (!ren) return fail(SDL_GetError());
-    SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, Amiga::W, Amiga::LINES);
-    if (!tex) return fail(SDL_GetError());
-
-    // The high-resolution opening picture; without the file the original one is shown.
-    Presents presents;
-    presents.load(readFile(dir / "presents.jpg"));
+    // The intro's pictures in high resolution; one whose file is missing is drawn like the game.
+    Pictures pictures;
+    for (int i = 0; i < Pictures::COUNT; i++) pictures.load(i, readFile(dir / Pictures::FILES[i]));
     SDL_Texture* hd = nullptr;
-    int hdW = 0, hdH = 0;
-    Skip skip;
-    SDL_Texture* big = nullptr;             // the picture enlarged by whole numbers, before it is fitted to 16:9
+    int hdOf = -1, hdW = 0, hdH = 0;
+    SDL_Texture* big = nullptr;             // the Amiga's screen redrawn in high resolution
     int bigW = 0, bigH = 0, viewY = GAME_Y, viewH = GAME_H;
+    std::vector<uint32_t> fine;
 
     SDL_AudioSpec want{}, have{};
     want.freq = Amiga::SOUND_HZ; want.format = AUDIO_F32SYS; want.channels = 2; want.samples = 512;
@@ -107,7 +104,7 @@ int main(int argc, char** argv) {
     const Uint64 freq = SDL_GetPerformanceFrequency();
     Uint64 last = SDL_GetPerformanceCounter();
     double due = 0;
-    bool full = false, running = true, told = false, shoot = false;
+    bool full = false, running = true, told = false, shoot = false, fresh = true;
     int shots = 0;
 
     auto setFull = [&](bool on) {
@@ -124,12 +121,6 @@ int main(int argc, char** argv) {
         SDL_SaveBMP(s, p.u8string().c_str());
         SDL_FreeSurface(s);
     };
-    auto look = [&](int frames) {                           // at a frame that was drawn
-        const uint32_t* top = &m->fb[size_t(VIEW_Y) * Amiga::W + VIEW_X];
-        presents.update(top, Amiga::W);
-        skip.update(top, Amiga::W, presents.blend > 0, frames);
-    };
-
     while (running) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
@@ -144,8 +135,8 @@ int main(int argc, char** argv) {
                     case SDLK_p: m->key(0x19, down); break;
                     case SDLK_ESCAPE: m->key(0x45, down); break;
                     case SDLK_F6: if (down) { std::vector<uint8_t> s; m->saveState(s); if (!writeFile(stateFile, s)) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Shadow of the Beast", "Could not write beast.state", win); } break;
-                    case SDLK_F7: if (down && fs::exists(stateFile)) { if (m->loadState(readFile(stateFile))) { told = false; skip.inGame(); if (audio) SDL_ClearQueuedAudio(audio); } } break;
-                    case SDLK_F8: if (down) { m->reset(); told = false; skip.restart(); } break;
+                    case SDLK_F7: if (down && fs::exists(stateFile)) { if (m->loadState(readFile(stateFile))) { told = false; pictures.inGame(); if (audio) SDL_ClearQueuedAudio(audio); } } break;
+                    case SDLK_F8: if (down) { m->reset(); told = false; pictures.restart(); } break;
                     case SDLK_F11: if (down) setFull(!full); break;
                     case SDLK_RETURN: if (down && (e.key.keysym.mod & KMOD_ALT)) setFull(!full); break;
                     case SDLK_F12: if (down) shoot = true; break;
@@ -184,20 +175,11 @@ int main(int argc, char** argv) {
             m->drawing = true;
             m->sound.clear();
             due = 0;
-        } else if (skip.hidden) {
-            // A picture that is left out: the same, but look now and then whether it is over.
-            const Uint64 end = now + freq * 12 / 1000;
-            while (skip.hidden && !m->halted && !m->waiting() && SDL_GetPerformanceCounter() < end) {
-                for (int i = 1; i <= Skip::CHECK; i++) {
-                    m->joy = skip.fire() ? 16 : 0;
-                    m->drawing = i == Skip::CHECK;
-                    m->runFrame();
-                }
-                look(Skip::CHECK);
-            }
-            m->sound.clear();
-            due = 0;
-        } else for (int i = 0; i < n && !m->halted && !m->waiting() && !skip.hidden; i++) { m->runFrame(); look(1); }
+        } else for (int i = 0; i < n && !m->halted && !m->waiting(); i++) {
+            m->runFrame();
+            pictures.update(&m->fb[size_t(VIEW_Y) * Amiga::W + VIEW_X], Amiga::W);
+            fresh = true;
+        }
         if (fast) due = 0;
 
         if (audio && !m->sound.empty()) {
@@ -217,49 +199,44 @@ int main(int argc, char** argv) {
                 if (p[x] != p[0]) { from = std::min(from, y); to = std::max(to, y + 1); break; }
             }
         }
-        if (lit && !skip.blank()) { viewY = from; viewH = to - from; }
-        else { viewY = GAME_Y; viewH = GAME_H; }            // a new screen starts afresh
+        if (!lit) { from = GAME_Y; to = GAME_Y + GAME_H; }       // a new screen starts afresh
+        if (from != viewY || to - from != viewH) { viewY = from; viewH = to - from; fresh = true; }
 
-        SDL_UpdateTexture(tex, nullptr, m->fb.data(), Amiga::W * 4);
         int ow, oh;
         SDL_GetRendererOutputSize(ren, &ow, &oh);
-        SDL_Rect src{VIEW_X, viewY, VIEW_W, viewH}, dst{0, 0, std::min(ow, oh * 16 / 9), 0};
+        SDL_Rect dst{0, 0, std::min(ow, oh * 16 / 9), 0};
         dst.h = std::min(oh, (dst.w * 9 + 8) / 16);
         dst.x = (ow - dst.w) / 2; dst.y = (oh - dst.h) / 2;
-        // Enlarge by whole numbers first and only then to the exact size, so that all pixels come
-        // out equally wide and still sharp.
-        const int bw = VIEW_W * ((dst.w + VIEW_W - 1) / VIEW_W), bh = viewH * ((dst.h + viewH - 1) / viewH);
-        if (bw != bigW || bh != bigH) {
-            if (big) SDL_DestroyTexture(big);
-            big = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, bw, bh);
-            if (big) SDL_SetTextureScaleMode(big, SDL_ScaleModeLinear);
-            bigW = bw; bigH = bh;
-        }
-        const bool enlarged = big && !SDL_SetRenderTarget(ren, big);
-        if (enlarged) { SDL_RenderCopy(ren, tex, &src, nullptr); SDL_SetRenderTarget(ren, nullptr); }
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
         SDL_RenderClear(ren);
-        if (!skip.blank()) { if (enlarged) SDL_RenderCopy(ren, big, nullptr, &dst); else SDL_RenderCopy(ren, tex, &src, &dst); }
-        if (presents.blend > 0 && !skip.blank()) {
-            // In its own proportions: it is black all round, so the ring can stay a circle.
-            const int h = std::max(1, dst.h), w = std::max(1, h * Presents::W / Presents::H);
-            if (!hd || w != hdW || h != hdH) {
+        if (pictures.shown >= 0) {
+            // As high as the screen; one that is not 16:9 is black all round.
+            if (!hd || hdOf != pictures.shown || hdH != dst.h) {
                 if (hd) SDL_DestroyTexture(hd);
-                hd = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, w, h);
-                if (hd) { SDL_UpdateTexture(hd, nullptr, presents.scaled(w, h).data(), w * 4); SDL_SetTextureBlendMode(hd, SDL_BLENDMODE_BLEND); }
-                hdW = w; hdH = h;
+                hdOf = pictures.shown; hdH = dst.h;
+                const std::vector<uint32_t> p = pictures.scaled(hdOf, hdH, hdW);
+                hd = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, hdW, hdH);
+                if (hd) SDL_UpdateTexture(hd, nullptr, p.data(), hdW * 4);
             }
-            // Take the original away as the new picture comes, also at the sides that it does not cover.
-            const Uint8 c = Uint8(presents.light * 255 + .5f), a = Uint8(presents.blend * 255 + .5f);
-            if (hd) {
-                SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-                SDL_SetRenderDrawColor(ren, 0, 0, 0, a);
-                SDL_RenderFillRect(ren, &dst);
-                SDL_SetTextureColorMod(hd, c, c, c);
-                SDL_SetTextureAlphaMod(hd, a);
-                SDL_Rect at{dst.x + (dst.w - w) / 2, dst.y, w, h};
-                SDL_RenderCopy(ren, hd, nullptr, &at);
+            const Uint8 c = Uint8(std::clamp(pictures.light, 0.f, 1.f) * 255 + .5f);
+            SDL_Rect at{dst.x + (dst.w - hdW) / 2, dst.y, hdW, hdH};
+            if (hd) { SDL_SetTextureColorMod(hd, c, c, c); SDL_RenderCopy(ren, hd, nullptr, &at); }
+            fresh = true;
+        } else if (pictures.veil > 0) {
+            const int zoom = std::clamp((dst.h + viewH - 1) / viewH, 2, 6), bw = VIEW_W / 2 * zoom, bh = viewH * zoom;
+            if (!big || bw != bigW || bh != bigH) {
+                if (big) SDL_DestroyTexture(big);
+                big = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, bw, bh);
+                bigW = bw; bigH = bh;
+                fresh = true;
             }
+            if (big && fresh) {
+                hires(&m->fb[size_t(viewY) * Amiga::W + VIEW_X], Amiga::W, VIEW_W / 2, viewH, zoom, fine);
+                SDL_UpdateTexture(big, nullptr, fine.data(), bw * 4);
+                fresh = false;
+            }
+            const Uint8 c = Uint8(pictures.veil * 255 + .5f);
+            if (big) { SDL_SetTextureColorMod(big, c, c, c); SDL_RenderCopy(ren, big, nullptr, &dst); }
         }
         if (shoot) {
             shoot = false;

@@ -1,0 +1,32 @@
+// The three pictures of the intro in high resolution. The original ones are recognised on the
+// Amiga screen by their looks, so the machine itself is not touched. What the player sees changes
+// only through black: neither an original picture nor a half-drawn one is ever shown.
+#pragma once
+#include <cstdint>
+#include <vector>
+
+class Pictures {
+public:
+    static const int COUNT = 3;
+    static const char* const FILES[COUNT];
+    bool load(int n, const std::vector<uint8_t>& jpeg);     // one that is missing is not replaced
+
+    // Look at a new frame: `screen` is the top left of the visible part, 640 hires pixels wide.
+    void update(const uint32_t* screen, int pitch);
+    void restart() { reset(); intro = true; }               // the machine starts from the intro
+    void inGame() { reset(); intro = false; veil = 1; }     // a saved state was loaded
+
+    int shown = -1;                         // the picture to show instead of the Amiga's, or -1
+    float light = 0;                        // its brightness, 0 to 1
+    float veil = 0;                         // brightness of the Amiga's own screen when shown < 0
+
+    // Picture n, h pixels high (w is set), 0xFFRRGGBB, averaged down so that fine detail does not shimmer.
+    std::vector<uint32_t> scaled(int n, int h, int& w) const;
+
+private:
+    void reset() { shown = -1; light = veil = 0; dawn = 50; held = 0; }
+    struct Image { int w = 0, h = 0; std::vector<uint8_t> rgb; } img[COUNT];
+    bool intro = true;                      // the game has not started yet
+    int dawn = 50;                          // > 0: after black, too dark to tell what is coming
+    int held = 0;                           // frames spent on something that is nearly a picture
+};

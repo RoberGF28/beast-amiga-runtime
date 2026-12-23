@@ -1,5 +1,5 @@
 # Draws the chrome lettering from its outlines and puts it over the 3D render.
-#   python letters.py WORKDIR OUT.jpg [thumbnail.png]
+#   python letters.py WORKDIR OUT.jpg
 import sys, os
 import numpy as np
 from PIL import Image, ImageDraw

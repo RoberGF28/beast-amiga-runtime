@@ -2,9 +2,8 @@
 
 A small, dedicated Amiga 500 runtime for Windows that plays your own copy of
 *Shadow of the Beast* (Psygnosis, 1989) as a native program. It contains no game
-data and needs no Kickstart ROM. The game runs unmodified in look and play:
-no filters, no effects, no cheats. What differs is the 16:9 picture and the intro: the
-"Psygnosis presents" picture is redrawn in high resolution and two others are left out.
+data and needs no Kickstart ROM. The game plays exactly as it did on the Amiga; what differs
+is the picture: 16:9, in high resolution, with the pictures of the intro redrawn.
 
 ## Running
 
@@ -32,29 +31,28 @@ to the exe.
 
 ## Loading
 
-Two pictures of the original intro are left out: "An Amiga game by Reflections" and the
-red landscape with two beasts, where the Amiga waited for **fire**. The runtime recognises
-them, keeps the screen black, hurries through and presses fire itself, so the game starts
-on its own. The original then takes about 21 seconds to fade its music and unpack the game;
-the runtime skips through that too, and through silent black loading screens. Nothing else
-is sped up. Hold Tab to hurry the rest of the intro.
+The last intro picture (red landscape, two beasts) waits for **fire**, as on the Amiga.
+The original then takes about 21 seconds to fade its music and unpack the game. The
+runtime skips through that music fade and through silent black loading screens. Nothing
+else is sped up. Hold Tab to hurry the rest of the intro.
 
 ## Picture
 
-The game's 320 x 200 pixels fill a 16:9 picture, in the window and fullscreen. That makes
-them 11% wider than high; on a PAL television they were about 7% wider. Nothing is cut off.
+Everything is 16:9, in the window and fullscreen. The game's 320 x 200 pixels fill it, which
+makes them 11% wider than high; on a PAL television they were about 7% wider. Nothing is cut
+off.
 
-## The opening picture
+- The game is redrawn in high resolution as it plays: `hires.cpp` turns the steps of the
+  pixels into clean edges and lets neighbouring shades run into each other.
+- Three pictures of the intro are replaced by new ones of up to 2560 x 1440: `presents.jpg`,
+  `reflections.jpg` and `landscape.jpg`. The runtime recognises the originals on the Amiga
+  screen and follows their fades. Delete a file to see the original picture, drawn like the
+  game.
+- Changes go through black, so an original picture never shows before its new one.
 
-`presents.jpg` (2560 x 1728) replaces the original "Psygnosis presents" picture. The runtime
-recognises the original on the Amiga screen, draws the new one in its place and follows
-its fades; the game itself is not changed. Delete `presents.jpg` to see the original.
-It was made with the scripts in `tools/presents`: `scene.py` renders the owl, ring and
-sphere with Blender, `letters.py` draws the lettering.
-
-    pip install bpy numpy pillow scipy
-    python tools/presents/scene.py work 2560 96
-    python tools/presents/letters.py work assets/presents.jpg
+The new pictures were made with the scripts in `tools/pictures`; each says how to run it.
+`scene.py` and `letters.py` make the first, `reflections.py` the second (both with Blender)
+and `landscape.py` the third, from a picture of the original screen.
 
 ## How it works
 
@@ -65,9 +63,9 @@ sphere with Blender, `letters.py` draws the lettering.
 - `whdload.cpp`: a replacement for the seven WHDLoad services the archive's loader
   calls.
 - `lha.cpp`: the archive reader.
-- `presents.cpp`: recognises the opening picture and scales its replacement
-  (`stb_image.h`, public domain, reads the JPEG).
-- `skip.cpp`: recognises the two intro pictures that are left out.
+- `hires.cpp`: redraws the screen in high resolution.
+- `pictures.cpp`: recognises the intro's pictures and scales the new ones (`stb_image.h`,
+  public domain, reads the JPEGs).
 - `main.cpp`: the window, sound output and controls (SDL2).
 
 The WHDLoad loader makes some changes of its own to the 1989 program: it loads from

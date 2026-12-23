@@ -35,5 +35,5 @@ $src = Get-ChildItem (Join-Path $root "src\*.cpp") | ForEach-Object { $_.FullNam
 if ($LASTEXITCODE -ne 0) { throw "build failed" }
 
 Copy-Item "$sdl\bin\SDL2.dll" $bin -Force
-Copy-Item (Join-Path $root "assets\presents.jpg") $bin -Force
+Copy-Item (Join-Path $root "assets\*.jpg") $bin -Force
 Write-Host "Built $bin\beast.exe"

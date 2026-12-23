@@ -1,4 +1,5 @@
 # Renders the owl, ring and sphere of the "Psygnosis presents" picture with Blender's Cycles.
+# Then letters.py adds the lettering.
 #   python scene.py WORKDIR [width] [samples]      (pip install bpy numpy pillow scipy)
 # Positions are in "c" units, measured on the original picture; see layout.py.
 import bpy, sys, os, math, random
