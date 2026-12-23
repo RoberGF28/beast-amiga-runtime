@@ -7,6 +7,7 @@
 #include <iterator>
 #include <memory>
 #include "amiga.h"
+#include "presents.h"
 
 namespace fs = std::filesystem;
 
@@ -84,6 +85,13 @@ int main(int argc, char** argv) {
     SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, Amiga::W, Amiga::LINES);
     if (!tex) return fail(SDL_GetError());
 
+    // The high-resolution opening picture; without the file the original one is shown.
+    Presents presents;
+    presents.load(readFile(dir / "presents.jpg"));
+    SDL_Texture* hd = nullptr;
+    int hdW = 0, hdH = 0;
+    uint32_t seen = ~0u;
+
     SDL_AudioSpec want{}, have{};
     want.freq = Amiga::SOUND_HZ; want.format = AUDIO_F32SYS; want.channels = 2; want.samples = 512;
     SDL_AudioDeviceID audio = SDL_OpenAudioDevice(nullptr, 0, &want, &have, 0);
@@ -94,7 +102,7 @@ int main(int argc, char** argv) {
     const Uint64 freq = SDL_GetPerformanceFrequency();
     Uint64 last = SDL_GetPerformanceCounter();
     double due = 0;
-    bool full = false, running = true, told = false, tall = false;
+    bool full = false, running = true, told = false, tall = false, shoot = false;
     int shots = 0;
 
     auto setFull = [&](bool on) {
@@ -131,13 +139,7 @@ int main(int argc, char** argv) {
                     case SDLK_F8: if (down) { m->reset(); told = false; } break;
                     case SDLK_F11: if (down) setFull(!full); break;
                     case SDLK_RETURN: if (down && (e.key.keysym.mod & KMOD_ALT)) setFull(!full); break;
-                    case SDLK_F12:
-                        if (down) {
-                            fs::path p;
-                            do p = dir / ("screenshot_" + std::to_string(++shots) + ".bmp"); while (fs::exists(p));
-                            saveBmp(p, false);
-                        }
-                        break;
+                    case SDLK_F12: if (down) shoot = true; break;
                 }
             }
         }
@@ -198,6 +200,31 @@ int main(int argc, char** argv) {
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
         SDL_RenderClear(ren);
         SDL_RenderCopy(ren, tex, &src, &dst);
+        if (m->frame != seen) { presents.update(&m->fb[size_t(VIEW_Y) * Amiga::W + VIEW_X], Amiga::W); seen = m->frame; }
+        if (presents.blend > 0) {
+            const int w = dst.w, h = std::max(1, dst.w * Presents::H / Presents::W);
+            if (!hd || w != hdW || h != hdH) {
+                if (hd) SDL_DestroyTexture(hd);
+                hd = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, w, h);
+                if (hd) { SDL_UpdateTexture(hd, nullptr, presents.scaled(w, h).data(), w * 4); SDL_SetTextureBlendMode(hd, SDL_BLENDMODE_BLEND); }
+                hdW = w; hdH = h;
+            }
+            if (hd) {
+                const Uint8 c = Uint8(presents.light * 255 + .5f);
+                SDL_SetTextureColorMod(hd, c, c, c);
+                SDL_SetTextureAlphaMod(hd, Uint8(presents.blend * 255 + .5f));
+                SDL_Rect at{dst.x + presents.dx * w / Presents::W, dst.y + presents.dy * w / Presents::W, w, h};
+                SDL_RenderSetClipRect(ren, &dst);
+                SDL_RenderCopy(ren, hd, nullptr, &at);
+                SDL_RenderSetClipRect(ren, nullptr);
+            }
+        }
+        if (shoot) {
+            shoot = false;
+            fs::path p;
+            do p = dir / ("screenshot_" + std::to_string(++shots) + ".bmp"); while (fs::exists(p));
+            saveBmp(p, presents.blend > 0);
+        }
         if (testFrames && int(m->frame) >= testFrames) { saveBmp(testShot, true); running = false; }
         SDL_RenderPresent(ren);
         if (!n) SDL_Delay(1);
