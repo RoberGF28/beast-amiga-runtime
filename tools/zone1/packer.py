@@ -14,7 +14,7 @@ def bases(O):
 def cells(r,ids): return np.vstack([tile(r,t) for t in ids])
 REFLINES=[l.split() for l in open('q1.txt')][:-1]
 def write(path,N,C,art):
-    r=C['ram']; o=[struct.pack('<IHQQ',0x31444842,N,C['bghash'],C['fhash'])]
+    r=C['ram']; o=[struct.pack('<IHQQ',0x32444842 if hasattr(art,'more') else 0x31444842,N,C['bghash'],C['fhash'])]
     lines={int(t[0]):[int(x,16) for x in t[5:37]] for t in REFLINES}; C['lines']=lines
     for y in range(200):
         c=lines[44+y][9:15]; o.append(struct.pack('<6H',*c))
@@ -27,6 +27,7 @@ def write(path,N,C,art):
     o.append(struct.pack('<I',len(C['spr'])))
     for q,im in zip(C['spr'],art.sprites(C)):
         h,w=q[4].shape[:2]; o.append(struct.pack('<BH',w//16,h)+b''.join(struct.pack('<Q',v) for k in q[0] for v in prefix(k,h))+struct.pack('<15H',*q[3])+png(im))
+    if hasattr(art,'more'): o.append(art.more(C,lines))      # BHD2
     d=b''.join(o); open(path,'wb').write(d); print(path,len(d)/1e6,'MB',len(C['T']),len(B),len(C['spr']))
 def paint(idx,pal): 
     P=np.vstack([[0,0,0],pal3(pal)]); return np.dstack([P[idx],(idx>0).astype(float)])

@@ -23,6 +23,7 @@ to the exe.
 
 | Key              | Runtime function                      |
 |------------------|---------------------------------------|
+| Enter            | Next intro picture; starts the game from the attract screen |
 | F6 / F7          | Save / load the state (`beast.state`) |
 | F9               | Save a numbered state (`zone_1.state`) |
 | F10              | New or original graphics in the first zone |
@@ -36,7 +37,8 @@ to the exe.
 The last intro picture (red landscape, two beasts) waits for **fire**, as on the Amiga.
 The original then takes about 21 seconds to fade its music and unpack the game. The
 runtime skips through that music fade and through silent black loading screens. Nothing
-else is sped up. Hold Tab to hurry the rest of the intro.
+else is sped up. Enter goes straight to the next picture of the intro and works on the red
+landscape too; it does nothing while you play. Hold Tab to hurry anything else.
 
 ## Picture
 
@@ -45,21 +47,23 @@ makes them 11% wider than high; on a PAL television they were about 7% wider. No
 off.
 
 - The still pictures are replaced by new ones of up to 2560 x 1440: `presents.jpg`,
-  `reflections.jpg`, `landscape.jpg`, `beast.jpg` (the title) and `swamp.jpg` (the story). The
+  `reflections.jpg`, `landscape.jpg`, `beast.jpg` (the title), `swamp.jpg` (the story),
+  `bones.jpg` (the skeleton) and `well.jpg` (above the ladder). The
   runtime recognises the originals on the Amiga screen and follows their fades. The credits on the
   title and the story's running text are read from the Amiga screen and drawn with clean outlines.
   Delete a file to see the original picture, in plain pixels like the game.
-- Changes go through black, so an original picture never shows before its new one. Before the game,
-  a screen that the runtime does not know stays black for two and a half seconds, then it shows.
-- `beast.jpg` and `swamp.jpg` derive from the game's own pictures, so they are not in this repository.
-- The first zone is drawn again with new graphics and a wider 16:9 view if `zone1.pack` is next to
+- Changes go through black, so an original picture never shows before its new one. Outside the
+  playing screens, one that the runtime does not know stays black for two and a half seconds, then it shows.
+- `beast.jpg`, `swamp.jpg`, `bones.jpg` and `well.jpg` derive from the game's own pictures, so they are not in this repository.
+- The first zone, the names that go by before a game and the shaft of the well are drawn again with new graphics and a wider 16:9 view if `zone1.pack` is next to
   the exe. The game itself runs unchanged: `src/remaster.cpp` reads what the Amiga is about to show
   and puts the matching picture in its place. The pack derives from the game, so it is not in this
   repository; `tools/zone1` makes it from your own saved states.
 
 The new pictures were made with the scripts in `tools/pictures`; each says how to run it.
 `scene.py` and `letters.py` make the first, `reflections.py` the second (both with Blender)
-`landscape.py` the third, from a picture of the original screen, and `titles.py` the last two.
+`landscape.py` the third, from a picture of the original screen, `titles.py` the title and the story,
+and `stills.py` the skeleton and the well.
 
 ## How it works
 

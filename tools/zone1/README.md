@@ -16,3 +16,13 @@ saved states of the zone (F9 in the game) in a working folder `z/` as `1.state`,
    the original size. `refine.py` gives every figure its outline: smooth, without the steps of the
    original pixels, and with thin parts such as claws kept. `potions.py` holds the two bottles that only
    the first screen of a game shows.
+
+The look comes from one example picture of the zone, `ref.jpg` (not in the repository):
+
+5. `register.py` and `align.py` find where each strip of the game's background lies in it.
+   `python3 example.py` takes it apart into sky, clouds, mountains, grass and wall and makes up what
+   stood behind the figures. `python3 actors.py` cuts out the monster and the hero; `actors_lib.py`
+   paints their other poses with pieces of those two.
+6. `extra.py` draws the display's figures, the moon and the names shown before a game
+   (`python3 extra.py titles`). `shaft.cpp`, `shaft.py` and `shaftart.py` put the well's shaft together
+   and enlarge it. Run them before `hd.py pack`.

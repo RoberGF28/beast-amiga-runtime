@@ -89,3 +89,12 @@ def figure(o4,mask,k=6,rim=.55,inset=.30,edge=None,wrap=False,fl=True):
     T=gaussian_filter(maximum_filter(f,2*k+1),k*.5); rim=(rim*np.clip((T-.55)/.9,.12,1)) if rim else 0
     if edge is not False: c=c*(1-rim*np.clip(1-np.clip(f,0,None)/.6,0,1)**1.3)[...,None]
     return fine(np.dstack([np.clip(c,0,1),a]),o4,mask,k)
+def blobs(idx,k=6,s=.52,soft=2.2,wrap=False,jitter=.0,seed=1):
+    """Every shade of the original as a rounded patch, as in a cleaned-up pixel painting.
+    -> weights h*k x w*k x number of indices (they add up to 1)"""
+    n=int(idx.max())+1; p=4; m=np.pad(idx,((p,p),(p,p)),'edge')
+    if wrap: m[:,:p]=m[:,-2*p:-p]; m[:,-p:]=m[:,p:2*p]
+    w=[]
+    for i in range(n):
+        f=gaussian_filter(np.kron((m==i).astype(np.float32),np.ones((k,k),np.float32)),k*s); w.append(f[p*k:-p*k,p*k:-p*k])
+    w=np.stack(w,-1); top=np.sort(w,-1)[...,-1:]; w=np.exp((w-top)*k*soft*2.2); return w/w.sum(-1,keepdims=True)

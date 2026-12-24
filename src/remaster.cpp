@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <thread>
 #include "ident.h"
 #define STBI_NO_STDIO
 #include "stb_image.h"
@@ -41,7 +42,8 @@ struct Reader {
 
 bool Remaster::load(const std::vector<uint8_t>& pack) {
     Reader r{pack.data(), pack.data() + pack.size()};
-    if (r.num(4) != 0x31444842) return false;                       // "BHD1"
+    const uint64_t magic = r.num(4);
+    if (magic != 0x31444842 && magic != 0x32444842) return false;   // "BHD1", or "BHD2" with sky, titles and well
     const int scale = int(r.num(2));
     if (scale < 1 || scale > 8) return false;
     auto image = [&](Image& i, int w, int h) {
@@ -94,6 +96,17 @@ bool Remaster::load(const std::vector<uint8_t>& pack) {
         f.rows = h;
         figures.push_back(std::move(f));
     }
+    if (magic == 0x32444842) {
+        for (auto& c : skyPal) c = uint16_t(r.num(2));
+        image(heaven, 356, 200);
+        for (uint32_t i = uint32_t(r.num(1)); i; i--) titleHash.push_back(r.num(8));
+        image(titles, 672, FENCE);
+        palette(wellPal);
+        wellFrom = int(r.num(1));
+        const int cols = int(r.num(1)), h = int(r.num(2));
+        for (int k = 0; k < h; k++) { wellHash.push_back(r.num(8)); wellRows.insert({wellHash.back(), k}); }
+        image(well, cols * 8, h);
+    }
     if (!r.ok || back.px.empty()) return false;
     // At the original size it draws exactly the Amiga's part of the screen, to check it against.
     viewW = scale == 1 ? SHOWN : 356;
@@ -103,8 +116,57 @@ bool Remaster::load(const std::vector<uint8_t>& pack) {
     return true;
 }
 
+// Is this the zone? Its screen layout, its background and its wall.
+bool Remaster::isZone(const Amiga& m, const Scene& s) const {
+    for (int y = 0; y < 200; y++) {
+        const auto& l = s.line[TOP + y];
+        if (!l.on || (l.con0 & 0xFF00) != 0x6600 || l.pf[1] < BACK || l.pf[1] >= BACK + BACK_PLANE) return false;
+        if (l.pf[0] < BUFFER[0] || l.pf[0] >= BUFFER[1] + PLANE) return false;
+    }
+    uint64_t h = hashStart();
+    for (uint32_t i = 0; i < BACK_PLANE * 3; i += 4) h = hashAdd(h, lword(m, BACK + i));
+    if (h != backHash) return false;
+    const int buf = s.line[TOP].pf[0] >= BUFFER[1];
+    h = hashStart();
+    for (uint32_t p = 0; p < 3; p++) for (uint32_t y = FENCE + 4; y < 200; y++) h = hash(m, BUFFER[buf] + p * PLANE + 84 * y, 40, h);
+    return h == fenceHash;
+}
+
+// Is this the shaft of the well? Every line of the buffer is looked up among the rows of the shaft,
+// and nearly all of them have to agree on how far down it is.
+bool Remaster::isWell(const Amiga& m, const Scene& s) {
+    if (well.px.empty()) return false;
+    const int bytes = well.w / n / 8;
+    std::map<int, int> votes;
+    int seen = 0, wrong = 0;
+    for (int y = 0; y < 200; y++) {
+        const auto& l = s.line[TOP + y];
+        if (!l.on) { if (y < 150) return false; continue; }
+        if ((l.con0 & 0xFF00) != 0x6600 || l.pf[0] < BUFFER[0] || l.pf[0] >= BUFFER[1] + PLANE) return false;
+        uint64_t h = hashStart();
+        uint32_t any = 0;
+        for (uint32_t p = 0; p < 3; p++) {
+            const uint32_t a = l.pf[0] + p * PLANE + uint32_t(wellFrom);
+            h = hash(m, a, uint32_t(bytes), h);
+            for (int k = 0; k < bytes; k += 4) any |= lword(m, a + uint32_t(k));
+        }
+        if (!any) continue;
+        seen++;
+        auto range = wellRows.equal_range(h);
+        if (range.first == range.second) wrong++;
+        for (auto i = range.first; i != range.second; ++i) votes[i->second - y]++;
+    }
+    int best = 0;
+    for (auto& v : votes) if (v.second > best) { best = v.second; wellRow = v.first; }
+    if (seen < 20 || best < seen * 3 / 4 || wrong > seen / 4) return false;
+    wellX = FETCH + (s.line[TOP + 20].con1 & 15) + wellFrom * 8;
+    return true;
+}
+
 // -------------------------------------------------------------------- the objects in the buffers
-void Remaster::follow(Scene& s) {
+void Remaster::follow(const Amiga& m, Scene& s) {
+    // Other places use the same buffers: nothing from there may stay behind.
+    if (!n || !isZone(m, s)) { forget(); s.blits.clear(); return; }
     const auto& b = s.blits;
     for (size_t i = 0; i + 2 < b.size(); i++) {
         const auto &p = b[i], &q = b[i + 1], &r = b[i + 2];
@@ -120,6 +182,8 @@ void Remaster::follow(Scene& s) {
             }), v.end());
         } else if (q.a - p.a == r.a - q.a && !(p.words == 2 && p.lines == 25 && p.amod == 0)) {
             const int stride = p.words * 2 + p.amod;
+            auto& v = objects[buf];                                 // the same place again: the old one is covered
+            v.erase(std::remove_if(v.begin(), v.end(), [&](const Placed& o) { return o.d == p.d && o.lines == p.lines && o.words == p.words && o.a == p.a; }), v.end());
             if (stride > 0 && q.a > p.a) objects[buf].push_back({p.a, p.d, q.a - p.a, stride, p.words, p.lines, p.con0 >> 12});
         } else continue;
         i += 2;
@@ -187,21 +251,13 @@ int Remaster::fade(int x, int w) const {
 }
 
 bool Remaster::draw(const Amiga& m, const Scene& s) {
+    title = false;
     if (!n) return false;
-    // Is this the zone? Its screen layout, its background and its wall.
-    for (int y = 0; y < 200; y++) {
-        const auto& l = s.line[TOP + y];
-        if (!l.on || (l.con0 & 0xFF00) != 0x6600 || l.pf[1] < BACK || l.pf[1] >= BACK + BACK_PLANE) return false;
-        if (l.pf[0] < BUFFER[0] || l.pf[0] >= BUFFER[1] + PLANE) return false;
-    }
-    uint64_t h = hashStart();
-    for (uint32_t i = 0; i < BACK_PLANE * 3; i += 4) h = hashAdd(h, lword(m, BACK + i));
-    if (h != backHash) return false;
+    const bool shaft = !isZone(m, s);
+    if (shaft && !isWell(m, s)) return false;
     const auto& first = s.line[TOP];
     const int buf = first.pf[0] >= BUFFER[1];
-    h = hashStart();
-    for (uint32_t p = 0; p < 3; p++) for (uint32_t y = FENCE + 4; y < 200; y++) h = hash(m, BUFFER[buf] + p * PLANE + 84 * y, 40, h);
-    if (h != fenceHash) return false;
+    uint64_t h;
 
     unknown = 0; used = 0;
     if (made.size() < 64) made.resize(64);
@@ -214,9 +270,9 @@ bool Remaster::draw(const Amiga& m, const Scene& s) {
     };
     enum { BEHIND = 10, BETWEEN, FRONT, TERRAIN };
 
-    bool level = true;                                              // the buffer shows what the map says
+    bool level = !shaft;                                            // the buffer shows what the map says
     // The level: seven squares a column, straight from the map, so it goes on past the Amiga's sides.
-    {
+    if (!shaft) {
         const int bytes = int(first.pf[0] - BUFFER[buf]) % 84;
         int x0 = start(0, 0) + bytes / 4 * 32;
         const uint32_t map = lword(m, MAP_PTR);
@@ -274,7 +330,23 @@ bool Remaster::draw(const Amiga& m, const Scene& s) {
         }
     }
     // Without a level, what the buffer holds is all there is to go by.
-    if (!level) {
+    if (shaft) {
+        const Tint t = tint(lineOf(100).color + 1, wellPal, 7);
+        const int from = std::max(0, wellRow), to = std::min(int(wellHash.size()), wellRow + 200);
+        items.push_back({&well, t, wellX, from - wellRow, well.w / n, to - from, 0, from, TERRAIN, 256});
+    }
+    bool drawn = shaft;
+    if (!level && !shaft && !titles.px.empty()) {                   // the names that go by before a game
+        uint64_t t = hashStart();
+        for (uint32_t p = 0; p < 3; p++) t = hash(m, BUFFER[buf] + p * PLANE, uint32_t(84 * FENCE), t);
+        if (std::find(titleHash.begin(), titleHash.end(), t) != titleHash.end()) {
+            const Tint c = tint(lineOf(100).color + 9, backPal[100], 6);
+            for (int x = start(0, 0) - 672; x < viewX + viewW; x += 672)
+                if (x + 672 > viewX) items.push_back({&titles, c, x, 0, 672, FENCE, 0, 0, TERRAIN, 256});
+            drawn = title = true;
+        }
+    }
+    if (!level && !drawn) {
         if (Image* i = scratch(SHOWN, FENCE)) {
             bool any = false;
             for (int y = 0; y < FENCE; y++) {
@@ -411,7 +483,20 @@ bool Remaster::draw(const Amiga& m, const Scene& s) {
     // The sky: the Amiga changes it every few lines, here it is one smooth fall.
     float sky[202][3];
     for (int y = 0; y < 200; y++) for (int c = 0; c < 3; c++) sky[y][c] = float((lineOf(y).color[15] >> (8 - 4 * c) & 15) * 17);
-    if (n > 1) {
+    int lit[200][3];
+    bool sameSky = true;
+    if (!heaven.px.empty()) {
+        for (int y = 0; y < 200; y++) for (int c = 0; c < 3; c++) {
+            int now = 0, was = 0;                                   // over some lines, or its steps would show
+            for (int k = -12; k <= 12; k++) {
+                const int q = std::clamp(y + k, 0, 199);
+                now += lineOf(q).color[15] >> (8 - 4 * c) & 15; was += skyPal[q] >> (8 - 4 * c) & 15;
+            }
+            lit[y][c] = was ? std::min(512, now * 256 / was) : now ? 256 : 0;
+            if (now != was) sameSky = false;
+        }
+    }
+    if (n > 1 && heaven.px.empty()) {
         for (int pass = 0; pass < 3; pass++) {
             float t[200][3];
             memcpy(t, sky, sizeof t);
@@ -443,14 +528,28 @@ bool Remaster::draw(const Amiga& m, const Scene& s) {
             span(o + (a - viewX) * n, &i.img->px[size_t((y - i.y + i.sy) * n + sub) * i.img->w + size_t(a - i.x + i.sx) * n], (b - a) * n, i.tint, i.alpha);
         }
     };
-    for (int y = 0; y < 200; y++) {
+    auto rows = [&](int from, int to) { for (int y = from; y < to; y++) {
         const auto& l = lineOf(y);
         const Tint bt = tint(l.color + 9, backPal[y], 6);
         const int row2 = int(l.pf[1] - BACK) / 80, bx = ((viewX - start(1, y)) % 320 + 320) % 320;
         const int fx = ((viewX - start(0, y)) % 320 + 320) % 320;
         for (int sub = 0; sub < n; sub++) {
             uint32_t* o = &out[size_t(y * n + sub) * W];
+            if (shaft) {
+                std::fill(o, o + W, 0xFF000000u);
+                for (int layer : {int(BEHIND), int(BETWEEN), int(TERRAIN), int(FRONT)}) layerOut(o, y, sub, layer);
+                continue;
+            }
             if (n == 1) std::fill(o, o + W, rgb(l.color[0]));
+            else if (!heaven.px.empty()) {                             // the painted sky, as light as the game's
+                const uint32_t* p = &heaven.px[size_t(y * n + sub) * heaven.w];
+                if (sameSky) memcpy(o, p, size_t(W) * 4);
+                else for (int x = 0; x < W; x++) {
+                    uint32_t v = 0xFF;
+                    for (int c = 0; c < 3; c++) v = v << 8 | std::min(255u, (p[x] >> (16 - 8 * c) & 255) * uint32_t(lit[y][c]) >> 8);
+                    o[x] = v;
+                }
+            }
             else for (int x = 0; x < W; x++) {
                 // four thresholds in a square hide the steps between two shades
                 static const float D[2][2] = {{.125f, .625f}, {.875f, .375f}};
@@ -475,6 +574,11 @@ bool Remaster::draw(const Amiga& m, const Scene& s) {
                 }
             layerOut(o, y, sub, FRONT);
         }
-    }
+    } };
+    const int parts = n == 1 ? 1 : std::clamp(int(std::thread::hardware_concurrency()), 1, 4);
+    std::vector<std::thread> crew;
+    for (int k = 1; k < parts; k++) crew.emplace_back(rows, 200 * k / parts, 200 * (k + 1) / parts);
+    rows(0, 200 / parts);
+    for (auto& t : crew) t.join();
     return true;
 }

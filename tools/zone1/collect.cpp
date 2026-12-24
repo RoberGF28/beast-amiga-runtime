@@ -16,7 +16,7 @@ int main(int c,char**v){std::ifstream f(v[1],std::ios::binary);std::vector<uint8
  FILE*L=fopen((out+"/index.txt").c_str(),"w");std::ofstream R(out+"/data.bin",std::ios::binary);long pos=0;std::set<uint64_t> seen;int hold=0,act=0;bool life=!getenv("DIE");
  for(int i=0;i<n&&!m.halted;i++){if(life&&i%90==0)m.poke16(0x382CC,9+rand()%12);if(life&&m.peek16(0x382cc)<9)m.poke16(0x382cc,9);
   if(--hold<=0){int r=rand()%100;int dir=mode==1?8:mode==2?4:(rand()%2?8:4);if(r<40){act=dir;hold=30+rand()%60;}else if(r<50){act=1|dir;hold=20;}else if(r<58){act=2;hold=25;}else if(r<66){act=2|16;hold=6;}else if(r<83){act=16;hold=5+rand()%10;}else if(r<93){act=1|dir|16;hold=20;}else{act=mode==1?4:mode==2?8:0;hold=15;}}
-  m.joy=act;sc.blits.clear();m.runFrame();m.sound.clear();
+  if(mode==5&&hold<=1){act=rand()%3?2:1;hold=60+rand()%90;}if(mode==6)act=0;m.joy=act;sc.blits.clear();m.runFrame();m.sound.clear();
   // sprites: channels or attached pairs, joined when side by side
   for(int y=0;y<313;y++){auto&l=sc.line[y];struct U{int x,h,ch;bool at;};std::vector<U> u;
    for(int s=0;s<8;s+=2){auto&p=l.sprite[s],&q=l.sprite[s+1];auto same=[&](int v,int c){auto&a=sc.line[v].sprite[c];auto&b=sc.line[v-1].sprite[c];return a.on&&b.on&&a.x==b.x;};auto bg=[&](int c){if(!y||!l.on||!l.sprite[c].on||same(y,c))return 0;int h=1;while(y+h<244&&same(y+h,c))h++;return h;};int po=bg(s),qo=bg(s+1);

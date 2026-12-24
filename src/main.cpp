@@ -136,6 +136,11 @@ int main(int argc, char** argv) {
         SDL_SaveBMP(s, p.u8string().c_str());
         SDL_FreeSurface(s);
     };
+    int push = 0, passed = 0;               // frames to hold the fire button for Enter; frames skipped so far
+    auto still = [&] {                      // a picture, not the game's kind of screen
+        const auto& l = scene->line[GAME_Y + 100];
+        return !l.on || (l.con0 & 0xFF00) != 0x6600;
+    };
     while (running) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
@@ -164,7 +169,13 @@ int main(int argc, char** argv) {
                     case SDLK_F8: if (down) { m->reset(); told = false; pictures.restart(); } break;
                     case SDLK_F10: if (down) { redrawn = !redrawn; fresh = true; } break;
                     case SDLK_F11: if (down) setFull(!full); break;
-                    case SDLK_RETURN: if (down && (e.key.keysym.mod & KMOD_ALT)) setFull(!full); break;
+                    case SDLK_RETURN: case SDLK_KP_ENTER:
+                        if (!down || e.key.repeat) break;
+                        if (e.key.keysym.mod & KMOD_ALT) { setFull(!full); break; }
+                        // The next picture; over the names before a game, the game. Not a key of the game itself.
+                        if (!still()) { if (packed && remaster->title) push = 12; }
+                        else if (!pictures.skipping()) { pictures.skip(); passed = 0; }
+                        break;
                     case SDLK_F12: if (down) shoot = true; break;
                 }
             }
@@ -185,6 +196,30 @@ int main(int argc, char** argv) {
         m->joy = uint8_t(u | d << 1 | l << 2 | r << 3 | f << 4);
         bool fast = k[SDL_SCANCODE_TAB] || btn(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
 
+        if (pictures.skipping()) {
+            // As fast as it goes, a slice at a time, until there is something else to see.
+            const Uint64 now = SDL_GetPerformanceCounter(), end = now + freq * 12 / 1000;
+            while (pictures.skipping() && !m->halted && SDL_GetPerformanceCounter() < end) {
+                if (++passed > 6000) { pictures.stay(); break; }
+                m->joy = pictures.wantsFire() && passed / 6 % 2 ? 16 : 0;
+                m->drawing = !m->waiting();
+                m->runFrame();
+                if (m->drawing) {
+                    if (packed) remaster->follow(*m, *scene);
+                    pictures.update(&m->fb[size_t(VIEW_Y) * Amiga::W + VIEW_X], Amiga::W, !still());
+                }
+                scene->blits.clear();
+                m->sound.clear();
+            }
+            m->drawing = true;
+            m->joy = 0;
+            last = SDL_GetPerformanceCounter();
+            due = 0;
+            fresh = true;
+            if (audio) SDL_ClearQueuedAudio(audio);
+        }
+        if (push > 0) m->joy |= 16;
+
         // Run as many Amiga frames (49.92 a second) as real time asks for.
         Uint64 now = SDL_GetPerformanceCounter();
         due += double(now - last) / double(freq) * Amiga::FRAME_HZ;
@@ -204,8 +239,9 @@ int main(int argc, char** argv) {
             due = 0;
         } else for (int i = 0; i < n && !m->halted && !m->waiting(); i++) {
             m->runFrame();
-            if (packed) remaster->follow(*scene); else scene->blits.clear();
-            pictures.update(&m->fb[size_t(VIEW_Y) * Amiga::W + VIEW_X], Amiga::W, scene->line[GAME_Y + 100].on && (scene->line[GAME_Y + 100].con0 & 0xFF00) == 0x6600);
+            if (push > 0) push--;
+            if (packed) remaster->follow(*m, *scene); else scene->blits.clear();
+            pictures.update(&m->fb[size_t(VIEW_Y) * Amiga::W + VIEW_X], Amiga::W, !still());
             fresh = true;
         }
         if (fast) due = 0;

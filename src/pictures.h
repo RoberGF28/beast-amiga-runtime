@@ -7,7 +7,7 @@
 
 class Pictures {
 public:
-    static const int COUNT = 5;
+    static const int COUNT = 7;
     static const char* const FILES[COUNT];
     bool load(int n, const std::vector<uint8_t>& jpeg);     // one that is missing is not replaced
 
@@ -16,6 +16,13 @@ public:
     void update(const uint32_t* screen, int pitch, bool playing);
     void restart() { reset(); intro = true; }               // the machine starts from the intro
     void inGame() { reset(); intro = false; veil = 1; }     // a saved state was loaded
+
+    // On to the next picture: black until there is one, or the game. The machine has to run on fast
+    // meanwhile, and to get the fire button for as long as the old one is there.
+    void skip();
+    void stay() { passing = NONE; }
+    bool skipping() const { return passing != NONE; }
+    bool wantsFire() const { return skipping() && there; }
 
     int shown = -1;                         // the picture to show instead of the Amiga's, or -1
     float light = 0;                        // its brightness, 0 to 1
@@ -31,8 +38,11 @@ public:
 
 private:
     void read(const uint32_t* screen, int pitch, double gain);
-    void reset() { shown = -1; light = veil = 0; dawn = 50; held = strange = 0; letters.clear(); }
+    void reset() { shown = -1; light = veil = 0; dawn = 50; held = strange = 0; passing = NONE; letters.clear(); }
     struct Image { int w = 0, h = 0; std::vector<uint8_t> rgb, art; } img[COUNT];
+    enum { NONE = -1, UNKNOWN = -2 };
+    int passing = NONE;                     // the picture that is being skipped
+    bool there = false, gone = false;
     bool intro = true;                      // the game has not started yet
     int dawn = 50;                          // > 0: after black, too dark to tell what is coming
     std::vector<uint32_t> letters;          // the text's pixels, 320 x 200, 0 where there is none
