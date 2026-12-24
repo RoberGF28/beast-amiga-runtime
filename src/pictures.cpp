@@ -60,8 +60,42 @@ static const char LANDSCAPE[] =
     "A3362A8733307D5149723B368F2D245319176F2E2A7B2924901F19A2291DB73520A92F20962720812E272E1716300B0B3D121448171A42161B3C161A"
     "94342B922B235F2D294F2C285B1D1B80251F5C18173C1312501816622222962A1E78201AA42E21912A223A1A184C2D2A642E3187393AAC60578D4044"
     "9C332A892723A034284C2E292C0E0B541B177E2B239C3023CF402383291B4B1411A43423943C2F774E43964A3F694F4736201E763E37A44E48AF594F";
-static const char* const LOOKS[Pictures::COUNT] = {OWL, REFLECTIONS, LANDSCAPE};
-const char* const Pictures::FILES[COUNT] = {"presents.jpg", "reflections.jpg", "landscape.jpg"};
+static const char BEAST[] =
+    "030203000000000000000000010101221B22191519000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "130E13020102000000000000181318372937716071251E25000000000000000000000000000000000000000000000000000000000000000000000000"
+    "0906093B2F3B030203100B104031404C3B4C4A1E236E5D6E000000000000000000000000000000000000000000000000000000000000000000000000"
+    "0000003E303E5E4E5E645364401D264A35454C2C37695260584858100D100000000000000000002018202A222A3D303D1C151C0B080B080508000000"
+    "000000110C113D2C3B5C4A5A75566248252E584657604C5C5645565444542F252F382D382319232C1E2C6656665746574636462B222B241B24000000"
+    "010101252D1D302E2B3629274C333E7B6A7B564A533F3A3A42313E4D3D4B51454F3C2C3C2C1E2B2D2A2753445243344341383D554853584B58060805"
+    "020301222A19232C1B3630314753393A3336373825332E2F4C414A433443464C3C1C131C23261D241E213F413751444F3A3C324A523E43473A181B14"
+    "0000000A0C07393B322A1F2956644733312D47493F4537445344534C3F4C3A442E150C15393B302D262B3A36364B4E423C3B363A3F304D404D100D10"
+    "0303031E1F1942523248563A332E2D2B1C2B4047353F483240363E3D353A3B4131514B5135382D3C433146513A5241524F3C4C323729514051080508"
+    "281C28251925313429261E244350341F1E1A3035262A24283429332E35252D37231B20153F343E3B2D3B4A49445948594839482C2D25362C36000000"
+    "4D3C4D3727372B26261F121F4C583E21251A2729210B070B4E3E4E333D280000000F110B564556382A383634314B404B2722272D2E28050405000000"
+    "3A293A291A2817121524281E21261B0F090E29321F0506033F393F282C24000000090B06080508302F2F4345413131310A0A0A0A0D07000000000000"
+    "20161E0E0F0B161811151113120912140A14120B111A1E140708060E0E0E0000000304020000000A0C090A0A0A000000000000030402000000000000";
+static const char SWAMP[] =
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000170A0A1B0E0E180B0B170A0A170A0A180B0B190C0C1B0F0F1B0F0F180B0B150808160A0A190C0C140707000000000000000000"
+    "000000000000000000643131612E2E5B28286633336431316734346E3B3B7441417C4949723F3F6633335C2929673434612E2E000000000000000000"
+    "000000000000000000511E1E602D2D7542427C4949713E3E6C3939764343814E4E824F4F7C49496E3B3B713E3E622F2F633030000000000000000000"
+    "000000000000000000572424744141885555814E4E6E3B3B6B38388754548F5C5C8855557845457F4C4C8B58586F3C3C521F1F000000000000000000"
+    "000000000000000000633030804D4D9865659360608754546C39398D5A5A905D5D9663638451517D4A4A8A5757723F3F5A2727000000000000000000"
+    "0000000000000000005523236C39396F3C3C703D3D6D3A3A6532326532326C3939703D3D703D3D643232633232703E3E612F2F000000000000000000"
+    "0000000000000000004E201F5F36326B413D6540396735346633337643437A4747855252804D4D703D3D6A3737612E2E4B1B1B000000000000000000"
+    "0000000000000000004A1F1E492F22422B2157352D65423A5F2D2C7744447E4B4B804D4D6F3C3C723F3F804D4D622F2F431616000000000000000000"
+    "000000000000000000030101030101040202050202050202060303080404080505080505070404070404070404050202040101000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
+static const char* const LOOKS[Pictures::COUNT] = {OWL, REFLECTIONS, LANDSCAPE, BEAST, SWAMP};
+const char* const Pictures::FILES[COUNT] = {"presents.jpg", "reflections.jpg", "landscape.jpg", "beast.jpg", "swamp.jpg"};
+
+// Where the original writes over a picture (its own 320 x 200 pixels), and how far down, in its
+// lines, that goes in the new one. The swamp fills the width there, so its text moves down a bit.
+struct Live { int x0, y0, x1, y1, down; };
+static const Live LIVE[Pictures::COUNT] = {{0, 0, 0, 0, 0}, {0, 0, 0, 0, 0}, {0, 0, 0, 0, 0}, {128, 0, 320, 48, 0}, {0, 140, 320, 200, 0}};
+static const int GAME_ROW = 8;                                          // the pictures begin here in what update() gets
 
 bool Pictures::load(int n, const std::vector<uint8_t>& jpeg) {
     int c;
@@ -70,11 +104,98 @@ bool Pictures::load(int n, const std::vector<uint8_t>& jpeg) {
     if (!p) return false;
     i.rgb.assign(p, p + size_t(i.w) * i.h * 3);
     stbi_image_free(p);
+    // Where the picture itself is within the text's part, so that it is not taken for text.
+    const Live& l = LIVE[n];
+    if (l.x1 && !l.down) {
+        i.art.assign(320 * 200, 0);
+        for (int y = 0; y < i.h; y++) for (int x = 0; x < i.w; x++) {
+            const uint8_t* q = &i.rgb[(size_t(y) * i.w + x) * 3];
+            if (std::max({q[0], q[1], q[2]}) > 24) i.art[size_t(y * 200 / i.h) * 320 + size_t(x * 320 / i.w)] = 1;
+        }
+    }
+    return true;
+}
+
+void Pictures::read(const uint32_t* screen, int pitch, double gain) {
+    const Live& l = LIVE[shown];
+    if (!l.x1 || gain < .15) return;
+    std::vector<uint32_t> t(320 * 200, 0);
+    const std::vector<uint8_t>& art = img[shown].art;
+    for (int y = l.y0; y < l.y1; y++) for (int x = l.x0; x < l.x1; x++) {
+        const uint32_t p = screen[(y + GAME_ROW) * pitch + x * 2] & 0xFFFFFF;
+        if (!p || (!art.empty() && art[size_t(y) * 320 + size_t(x)])) continue;
+        uint32_t o = 0;
+        for (int c = 16; c >= 0; c -= 8) o = o << 8 | uint32_t(std::min(255., (p >> c & 255) / std::min(1., gain)));
+        t[size_t(y) * 320 + size_t(x)] = o;
+    }
+    if (t != letters) { letters = std::move(t); textChanged = true; }
+}
+
+// The text: its pixels' brightness spread smoothly, and a clean outline drawn where it falls off.
+bool Pictures::text(int w, int h, std::vector<uint32_t>& out, int& top, int& rows) {
+    const Live& l = LIVE[std::max(shown, 0)];
+    const float sx = float(w) / 320, sy = float(h) / 200;
+    top = int(float(l.y0 + l.down) * sy); rows = std::min(h - top, int(float(l.y1 - l.y0) * sy));
+    if (shown < 0 || !l.x1 || letters.empty() || w < 320 || h < 200) return false;
+    textChanged = false;
+    out.assign(size_t(w) * rows, 0);
+    int most = 1;
+    auto bright = [](uint32_t p) { return int(std::max({p >> 16 & 255, p >> 8 & 255, p & 255})); };
+    for (uint32_t p : letters) most = std::max(most, bright(p));
+    static const float SPREAD = .5f;                                    // in the original's pixels
+    struct Tap { int from; float k[5]; };
+    auto taps = [](int n, float scale, float first) {
+        std::vector<Tap> t(static_cast<size_t>(n));
+        for (int i = 0; i < n; i++) {
+            const float c = first + (float(i) + .5f) / scale - .5f;
+            Tap& q = t[size_t(i)];
+            q.from = int(std::floor(c + .5f)) - 2;
+            for (int j = 0; j < 5; j++) { const float d = float(q.from + j) - c; q.k[j] = std::exp(-d * d / (2 * SPREAD * SPREAD)) / (SPREAD * 2.5066f); }
+        }
+        return t;
+    };
+    const auto tx = taps(w, sx, 0), ty = taps(rows, sy, float(top) / sy - float(l.down));
+    // weight, then colour times weight
+    std::vector<float> mid(size_t(w) * 200 * 4, 0.f);
+    std::vector<uint8_t> used(200, 0);
+    for (int y = l.y0; y < l.y1; y++) {
+        float line[320][4] = {};
+        for (int x = l.x0; x < l.x1; x++) if (const uint32_t p = letters[size_t(y) * 320 + size_t(x)]) {
+            const float v = std::min(1.f, float(bright(p)) / float(most) * 1.25f);
+            line[x][0] = v; used[size_t(y)] = 1;
+            for (int c = 0; c < 3; c++) line[x][c + 1] = v * v * float(p >> (16 - 8 * c) & 255) / float(bright(p));
+        }
+        if (used[size_t(y)]) for (int X = 0; X < w; X++) for (int j = 0; j < 5; j++) {
+            const int x = tx[size_t(X)].from + j;
+            if (x >= 0 && x < 320 && line[x][0] > 0) for (int c = 0; c < 4; c++) mid[(size_t(y) * w + size_t(X)) * 4 + size_t(c)] += line[x][c] * tx[size_t(X)].k[j];
+        }
+    }
+    const float level = std::min(235.f, float(most) * 1.25f);           // a little brighter, to be read easily
+    for (int Y = 0; Y < rows; Y++) for (int X = 0; X < w; X++) {
+        float s[4] = {};
+        for (int j = 0; j < 5; j++) {
+            const int y = ty[size_t(Y)].from + j;
+            if (y < 0 || y > 199 || !used[size_t(y)]) continue;
+            const float* q = &mid[(size_t(y) * w + size_t(X)) * 4];
+            for (int c = 0; c < 4; c++) s[c] += q[c] * ty[size_t(Y)].k[j];
+        }
+        const float a = std::clamp((s[0] - .36f) * sy * .75f + .5f, 0.f, 1.f);
+        if (a <= 0) continue;
+        const float peak = std::max({s[1], s[2], s[3], .001f}), shade = std::clamp(.62f + s[0] * .45f, 0.f, 1.f);
+        uint32_t v = uint32_t(a * 255 + .5f);
+        for (int c = 1; c < 4; c++) v = v << 8 | uint32_t(s[c] / peak * shade * level);
+        out[size_t(Y) * w + size_t(X)] = v;
+    }
     return true;
 }
 
 typedef uint32_t Sums[H + 1][W + 1][3];
 struct Match { double likeness = 0, gain = 0; bool whole = false; };    // likeness 1: the same but for brightness
+
+static bool ignored(int n, int x, int y) {                              // cells that hold text
+    const Live& l = LIVE[n];
+    return l.x1 && x * 16 + 16 > l.x0 + 4 && x * 16 < l.x1 && y * 16 + 16 > l.y0 + GAME_ROW && y * 16 < l.y1 + GAME_ROW - 10;
+}
 
 static Match compare(const Sums& sum, int n) {
     static float wants[Pictures::COUNT][CH][CW][3];
@@ -94,7 +215,7 @@ static Match compare(const Sums& sum, int n) {
             const int x0 = std::clamp(x * 16 + ox, 0, W), x1 = std::clamp(x * 16 + 16 + ox, 0, W), y0 = std::clamp(y * 16 + oy, 0, H), y1 = std::clamp(y * 16 + 16 + oy, 0, H);
             const int band = y < 3 ? 0 : y < 11 ? 1 : 2;
             for (int c = 0; c < 3; c++) {
-                const double p = want[y][x][c], q = double(sum[y1][x1][c] - sum[y0][x1][c] - sum[y1][x0][c] + sum[y0][x0][c]) / 512;
+                const double p = want[y][x][c], q = ignored(n, x, y) ? 0 : double(sum[y1][x1][c] - sum[y0][x1][c] - sum[y1][x0][c] + sum[y0][x0][c]) / 512;
                 a += p; b += q; bb += q * q; ab[band] += p * q; aa[band] += p * p;
             }
         }
@@ -109,7 +230,7 @@ static Match compare(const Sums& sum, int n) {
     return m;
 }
 
-void Pictures::update(const uint32_t* screen, int pitch) {
+void Pictures::update(const uint32_t* screen, int pitch, bool playing) {
     static Sums sum;
     int top = 0;
     for (int y = 0; y < H; y++) {
@@ -128,30 +249,34 @@ void Pictures::update(const uint32_t* screen, int pitch) {
         if (img[i].rgb.empty()) continue;
         const Match t = compare(sum, i);
         if (t.whole && t.likeness > (i == shown ? .78 : .87) && t.likeness > m.likeness) { best = i; m = t; }
-        if (t.likeness > .55 && (intro || i == shown)) nearly = true;
+        if (t.likeness > (intro || i == shown ? .55 : .72) && !playing) nearly = true;
     }
 
     if (best >= 0 && (shown < 0 || shown == best)) {
         // Follow the original's brightness, gliding over the 16 steps of its fades.
-        shown = best;
+        if (shown != best) { letters.clear(); textChanged = true; }
+        shown = best; intro = true;
+        read(screen, pitch, m.gain);
         const float to = m.gain > .97 ? 1.f : float(m.gain);
         light += std::clamp(to - light, -.10f, .06f);
-        veil = 0; held = 0; dawn = 50;
+        veil = 0; held = strange = 0; dawn = 50;
         return;
     }
     if (shown >= 0) {
         if (top > 0x44 && best < 0 && nearly && held < 100) { held++; return; }     // disturbed: wait
         light -= top && top <= 0x44 ? .02f : .10f;                      // it is over: to black first
         if (light > 0) return;
-        if (shown == COUNT - 1 && best < 0) intro = false;              // the game follows the landscape
-        shown = -1; light = veil = 0; held = 0; dawn = 50;
+        shown = -1; light = veil = 0; held = strange = 0; dawn = 50;
         return;
     }
-    if (intro) {
-        if (top == 0) { dawn = 50; held = 0; veil = 0; return; }
-        if (top <= 0x44 && dawn > 0) { dawn--; return; }                // a fade-in, too dark to tell yet
+    if (playing) intro = false;
+    if (top == 0 && intro) { dawn = 50; held = strange = 0; veil = 0; return; }
+    if (intro || nearly) {
+        if (intro && top <= 0x44 && dawn > 0) { dawn--; return; }       // a fade-in, too dark to tell yet
         if (nearly && held < 150) { held++; veil = 0; return; }         // a picture being put together
-    }
+        // Something unknown: black, unless it stays, for then it may be there to be read.
+        if (intro && strange < 125) { strange++; veil = 0; return; }
+    } else held = 0;
     dawn = 0;
     veil = std::min(1.f, veil + .10f);
 }

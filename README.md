@@ -44,12 +44,14 @@ Everything is 16:9, in the window and fullscreen. The game's 320 x 200 pixels fi
 makes them 11% wider than high; on a PAL television they were about 7% wider. Nothing is cut
 off.
 
-- Three pictures of the intro are replaced by new ones of up to 2560 x 1440: `presents.jpg`,
-  `reflections.jpg` and `landscape.jpg`. The runtime recognises the originals on the Amiga
-  screen and follows their fades. Delete a file to see the original picture, in plain
-  pixels like the game.
-- Changes go through black, so an original picture never shows before its new one.
-
+- The still pictures are replaced by new ones of up to 2560 x 1440: `presents.jpg`,
+  `reflections.jpg`, `landscape.jpg`, `beast.jpg` (the title) and `swamp.jpg` (the story). The
+  runtime recognises the originals on the Amiga screen and follows their fades. The credits on the
+  title and the story's running text are read from the Amiga screen and drawn with clean outlines.
+  Delete a file to see the original picture, in plain pixels like the game.
+- Changes go through black, so an original picture never shows before its new one. Before the game,
+  a screen that the runtime does not know stays black for two and a half seconds, then it shows.
+- `beast.jpg` and `swamp.jpg` derive from the game's own pictures, so they are not in this repository.
 - The first zone is drawn again with new graphics and a wider 16:9 view if `zone1.pack` is next to
   the exe. The game itself runs unchanged: `src/remaster.cpp` reads what the Amiga is about to show
   and puts the matching picture in its place. The pack derives from the game, so it is not in this
@@ -57,7 +59,7 @@ off.
 
 The new pictures were made with the scripts in `tools/pictures`; each says how to run it.
 `scene.py` and `letters.py` make the first, `reflections.py` the second (both with Blender)
-and `landscape.py` the third, from a picture of the original screen.
+`landscape.py` the third, from a picture of the original screen, and `titles.py` the last two.
 
 ## How it works
 

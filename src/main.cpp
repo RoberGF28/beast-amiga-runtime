@@ -101,6 +101,10 @@ int main(int argc, char** argv) {
     SDL_Texture* zone = nullptr;
     SDL_Texture* hd = nullptr;
     int hdOf = -1, hdW = 0, hdH = 0;
+    SDL_Texture* words = nullptr;           // the text over a picture
+    int wordsW = 0, wordsH = 0, wordsTop = 0, wordsOf = -1, wordsFor = 0;
+    bool written = false;
+    std::vector<uint32_t> wordsPx;
     SDL_Texture* big = nullptr;             // the Amiga's screen enlarged by a whole number
     int bigW = 0, bigH = 0, viewY = GAME_Y, viewH = GAME_H;
     std::vector<uint32_t> fine;
@@ -201,7 +205,7 @@ int main(int argc, char** argv) {
         } else for (int i = 0; i < n && !m->halted && !m->waiting(); i++) {
             m->runFrame();
             if (packed) remaster->follow(*scene); else scene->blits.clear();
-            pictures.update(&m->fb[size_t(VIEW_Y) * Amiga::W + VIEW_X], Amiga::W);
+            pictures.update(&m->fb[size_t(VIEW_Y) * Amiga::W + VIEW_X], Amiga::W, scene->line[GAME_Y + 100].on && (scene->line[GAME_Y + 100].con0 & 0xFF00) == 0x6600);
             fresh = true;
         }
         if (fast) due = 0;
@@ -245,6 +249,24 @@ int main(int argc, char** argv) {
             const Uint8 c = Uint8(std::clamp(pictures.light, 0.f, 1.f) * 255 + .5f);
             SDL_Rect at{dst.x + (dst.w - hdW) / 2, dst.y, hdW, hdH};
             if (hd) { SDL_SetTextureColorMod(hd, c, c, c); SDL_RenderCopy(ren, hd, nullptr, &at); }
+            int rows = wordsH;
+            if (pictures.textChanged || wordsW != hdW || wordsOf != hdOf || wordsFor != hdH) {
+                written = pictures.text(hdW, hdH, wordsPx, wordsTop, rows);
+                int tw = 0, th = 0;
+                if (words) SDL_QueryTexture(words, nullptr, nullptr, &tw, &th);
+                if (written && (tw != hdW || th != rows)) {
+                    if (words) SDL_DestroyTexture(words);
+                    words = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, hdW, rows);
+                    if (words) SDL_SetTextureBlendMode(words, SDL_BLENDMODE_BLEND);
+                }
+                wordsW = hdW; wordsOf = hdOf; wordsFor = hdH;
+                if (written) { wordsH = rows; if (words) SDL_UpdateTexture(words, nullptr, wordsPx.data(), hdW * 4); }
+            }
+            if (written && words) {
+                SDL_Rect to{at.x, at.y + wordsTop, wordsW, wordsH};
+                SDL_SetTextureColorMod(words, c, c, c);
+                SDL_RenderCopy(ren, words, nullptr, &to);
+            }
             fresh = true;
         } else if (pictures.veil > 0 && redrawn && packed && remaster->ready() && (zoneShown = fresh ? remaster->draw(*m, *scene) : zoneShown)) {
             if (!zone) zone = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, remaster->width(), remaster->height());

@@ -10,6 +10,7 @@
 static const uint32_t BUFFER[2] = {0x5BAC0, 0x67FA0};               // foreground, 84 bytes a line
 static const uint32_t PLANE = 0x41A0, BACK = 0x74480, BACK_PLANE = 0x3E80;
 static const uint32_t MAP_PTR = 0x382BE, TILES = 0x46300, EMPTY = 0x37CFC;
+static const uint32_t MAP = 0x44E00, MAP_END = 0x456C0;               // the level, seven bytes a column
 static const int TOP = 44, FENCE = 175;                             // first line; row of the wall
 static const int LEFT = 0x90, SHOWN = 288;                          // what the Amiga shows
 static const int FETCH = 129;                                       // where bit 0 of a line appears
@@ -213,6 +214,7 @@ bool Remaster::draw(const Amiga& m, const Scene& s) {
     };
     enum { BEHIND = 10, BETWEEN, FRONT, TERRAIN };
 
+    bool level = true;                                              // the buffer shows what the map says
     // The level: seven squares a column, straight from the map, so it goes on past the Amiga's sides.
     {
         const int bytes = int(first.pf[0] - BUFFER[buf]) % 84;
@@ -232,10 +234,11 @@ bool Remaster::draw(const Amiga& m, const Scene& s) {
             const long w = std::labs((long(map) / 7 + k) * 32 - x0 - world);
             if (wrong < best || (wrong == best && w < near)) { best = wrong; near = w; shift = k; }
         }
-        world = (long(map) / 7 + shift) * 32 - x0;
+        level = best <= 140;                                        // of 350; before a game the map is not there yet
+        if (level) world = (long(map) / 7 + shift) * 32 - x0;
         x0 -= shift * 32;
         const uint16_t* pal = lineOf(100).color + 1;
-        for (int c = -3; c < 13; c++) {
+        for (int c = -3; level && c < 13; c++) {
             const int x = x0 + c * 32;
             if (x >= viewX + viewW || x + 32 <= viewX) continue;
             const uint32_t at = map + uint32_t(c * 7);
@@ -256,6 +259,8 @@ bool Remaster::draw(const Amiga& m, const Scene& s) {
                 if (!best->img.px.empty()) items.push_back({&best->img, n > 1 ? tint(lineOf(100).color + 9, backPal[100], 6) : tint(pal, best->pal, 7), x, 0, 32, FENCE, 0, 0, TERRAIN, 256});
                 continue;
             }
+            // Past the Amiga's sides nothing says that it is right, nor past the ends of the level.
+            if (at < MAP || at >= MAP_END || (n > 1 && (x + 32 <= LEFT || x >= LEFT + SHOWN))) continue;
             unknown++;
             Image* i = scratch(32, FENCE);
             if (!i) continue;
@@ -268,9 +273,26 @@ bool Remaster::draw(const Amiga& m, const Scene& s) {
             items.push_back({i, {}, x, 0, 32, FENCE, 0, 0, TERRAIN, 256});
         }
     }
+    // Without a level, what the buffer holds is all there is to go by.
+    if (!level) {
+        if (Image* i = scratch(SHOWN, FENCE)) {
+            bool any = false;
+            for (int y = 0; y < FENCE; y++) {
+                const auto& l = lineOf(y);
+                const int at = LEFT - FETCH - (l.con1 & 15);
+                for (int x = 0; x < SHOWN; x++) {
+                    const int v = bit(m, l.pf[0], at + x) | bit(m, l.pf[0] + PLANE, at + x) << 1 | bit(m, l.pf[0] + PLANE * 2, at + x) << 2;
+                    if (!v) continue;
+                    any = true;
+                    for (int sub = 0; sub < n; sub++) std::fill_n(&i->px[size_t(y * n + sub) * i->w + size_t(x) * n], n, rgb(l.color[v]));
+                }
+            }
+            if (any) { unknown++; items.push_back({i, {}, LEFT, 0, SHOWN, FENCE, 0, 0, TERRAIN, 256}); }
+        }
+    }
     // The enemies and things in the foreground buffer.
     std::map<uint32_t, uint64_t> hashes;
-    for (const Placed& o : objects[buf]) {
+    if (level) for (const Placed& o : objects[buf]) {
         const int at = int(o.d - BUFFER[buf]), row = at / 84;
         const int x = start(0, row) + at % 84 * 8 + o.shift;
         const uint16_t* pal = lineOf(row + o.lines / 2).color + 1;

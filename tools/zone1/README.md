@@ -10,6 +10,9 @@ saved states of the zone (F9 in the game) in a working folder `z/` as `1.state`,
    itself and writes every figure, object and piece of level it sees to the folder `eN` (1 to 16).
 3. `python3 packer.py` makes `raw.pack`, with the original pixels. `check raw.pack STATE FRAMES SEED
    MODE` draws with it and compares every pixel with the emulator's picture.
-4. `python3 hd.py 0 1` draws everything four times larger (Real-ESRGAN models for ncnn in
+4. `python3 hd.py 0 1` draws everything larger (Real-ESRGAN models for ncnn in
    `$ZONE_WORK/sr/m/models`; leaves, clouds, grass, moon and airships are painted by `leaf.py` and
-   `paint2.py`), and `python3 hd.py pack zone1.pack` puts it together.
+   `paint2.py`), and `python3 hd.py pack zone1.pack` puts it together at six times
+   the original size. `refine.py` gives every figure its outline: smooth, without the steps of the
+   original pixels, and with thin parts such as claws kept. `potions.py` holds the two bottles that only
+   the first screen of a game shows.
