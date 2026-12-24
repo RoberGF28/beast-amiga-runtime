@@ -131,6 +131,7 @@ bool Amiga::tick(bool cpuWants) {
         if (!busy && !yield) busy = blitterSlot();
     }
     if (drawing) pixels();
+    if (scene && h == 0x60) observe();
     audioTick();
     if (++eclk == 5) { eclk = 0; ciaTick(); }
     cck++;
@@ -142,7 +143,23 @@ bool Amiga::tick(bool cpuWants) {
     return !busy;
 }
 
+// The registers as they are when the beam is well inside the picture.
+void Amiga::observe() {
+    Scene::Line& l = scene->line[v];
+    l.con0 = bplcon[0]; l.con1 = bplcon[1]; l.con2 = bplcon[2];
+    memcpy(l.color, color, sizeof color);
+    for (int i = 0; i < 8; i++) {
+        const Sprite& s = spr[i];
+        Scene::Sprite& o = l.sprite[i];
+        o.on = s.active == 1 && s.armed;
+        o.attached = s.ctl & 0x80;
+        o.x = int16_t((s.pos & 0xFF) << 1 | (s.ctl & 1));
+        o.data[0] = s.data; o.data[1] = s.datb;
+    }
+}
+
 void Amiga::lineStart() {
+    if (scene) scene->line[v].on = false;
     if (v == 0) {
         intreq |= 1 << INT_VERTB;
         copPc = cop1; copState = 0; copSkip = false;
@@ -180,6 +197,7 @@ bool Amiga::bitplaneSlot() {
         int start = ddfstrt & 0xFC; if (start < 0x18) start = 0x18;
         if (h != start || !vdiw || !dma(DMA_BPL)) return false;
         fetching = true; unitPos = 0; lastUnit = h >= stop;
+        if (scene) { scene->line[v].on = true; scene->line[v].pf[0] = bplpt[0]; scene->line[v].pf[1] = bplpt[1]; }
     } else if (unitPos == 8) {
         if (lastUnit) { fetching = false; return false; }
         unitPos = 0; lastUnit = h >= stop;

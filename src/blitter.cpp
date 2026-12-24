@@ -9,6 +9,7 @@ void Amiga::blitStart(uint16_t size) {
     if (blitlog) fprintf(stderr, "f%u v%d pc=%06X busy=%d con=%04X,%04X A=%05X B=%05X C=%05X D=%05X mod=%d,%d,%d,%d fwm=%04X lwm=%04X size=%dx%d\n", frame, v, cpu.opPc, bbusy, bcon0, bcon1, bpt[0], bpt[1], bpt[2], bpt[3], bmod[0], bmod[1], bmod[2], bmod[3], afwm, alwm, size & 63, size >> 6);
     bw = size & 63 ? size & 63 : 64;
     bh = size >> 6 ? size >> 6 : 1024;
+    if (scene) scene->blits.push_back({bpt[0], bpt[3], bmod[0], bmod[3], bcon0, bcon1, uint16_t(bw), uint16_t(bh)});
     bx = by = bcyc = 0;
     bash = bcon0 >> 12; bbsh = bcon1 >> 12;
     prevA = prevB = 0;

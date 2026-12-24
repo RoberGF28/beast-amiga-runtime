@@ -1,13 +1,16 @@
 // Windows front end: finds the game, shows the picture, plays the sound, reads the controls.
 #include <SDL.h>
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <thread>
 #include "amiga.h"
 #include "pictures.h"
+#include "remaster.h"
 
 namespace fs = std::filesystem;
 
@@ -87,6 +90,15 @@ int main(int argc, char** argv) {
     // The intro's pictures in high resolution; one whose file is missing is drawn like the game.
     Pictures pictures;
     for (int i = 0; i < Pictures::COUNT; i++) pictures.load(i, readFile(dir / Pictures::FILES[i]));
+    // The first zone's new graphics. Decoding them takes a moment, which the intro covers.
+    auto remaster = std::make_unique<Remaster>();
+    auto scene = std::make_unique<Scene>();
+    std::atomic<bool> packed{false};
+    std::thread unpack([&] { remaster->load(readFile(dir / "zone1.pack")); packed = true; });
+    if (testFrames) unpack.join();
+    m->scene = scene.get();
+    bool zoneShown = false, redrawn = true;                    // F10 changes between the new graphics and the original ones
+    SDL_Texture* zone = nullptr;
     SDL_Texture* hd = nullptr;
     int hdOf = -1, hdW = 0, hdH = 0;
     SDL_Texture* big = nullptr;             // the Amiga's screen enlarged by a whole number
@@ -134,7 +146,7 @@ int main(int argc, char** argv) {
                     case SDLK_p: m->key(0x19, down); break;
                     case SDLK_ESCAPE: m->key(0x45, down); break;
                     case SDLK_F6: if (down) { std::vector<uint8_t> s; m->saveState(s); if (!writeFile(stateFile, s)) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Shadow of the Beast", "Could not write beast.state", win); } break;
-                    case SDLK_F7: if (down && fs::exists(stateFile)) { if (m->loadState(readFile(stateFile))) { told = false; pictures.inGame(); if (audio) SDL_ClearQueuedAudio(audio); } } break;
+                    case SDLK_F7: if (down && fs::exists(stateFile)) { if (m->loadState(readFile(stateFile))) { told = false; pictures.inGame(); if (packed) remaster->forget(); if (audio) SDL_ClearQueuedAudio(audio); } } break;
                     case SDLK_F9:           // a numbered state: the memory with all graphics of this zone
                         if (down) {
                             fs::path p;
@@ -146,6 +158,7 @@ int main(int argc, char** argv) {
                         }
                         break;
                     case SDLK_F8: if (down) { m->reset(); told = false; pictures.restart(); } break;
+                    case SDLK_F10: if (down) { redrawn = !redrawn; fresh = true; } break;
                     case SDLK_F11: if (down) setFull(!full); break;
                     case SDLK_RETURN: if (down && (e.key.keysym.mod & KMOD_ALT)) setFull(!full); break;
                     case SDLK_F12: if (down) shoot = true; break;
@@ -183,9 +196,11 @@ int main(int argc, char** argv) {
             while (m->waiting() && SDL_GetPerformanceCounter() < end) m->runFrame();
             m->drawing = true;
             m->sound.clear();
+            scene->blits.clear();
             due = 0;
         } else for (int i = 0; i < n && !m->halted && !m->waiting(); i++) {
             m->runFrame();
+            if (packed) remaster->follow(*scene); else scene->blits.clear();
             pictures.update(&m->fb[size_t(VIEW_Y) * Amiga::W + VIEW_X], Amiga::W);
             fresh = true;
         }
@@ -231,6 +246,12 @@ int main(int argc, char** argv) {
             SDL_Rect at{dst.x + (dst.w - hdW) / 2, dst.y, hdW, hdH};
             if (hd) { SDL_SetTextureColorMod(hd, c, c, c); SDL_RenderCopy(ren, hd, nullptr, &at); }
             fresh = true;
+        } else if (pictures.veil > 0 && redrawn && packed && remaster->ready() && (zoneShown = fresh ? remaster->draw(*m, *scene) : zoneShown)) {
+            if (!zone) zone = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, remaster->width(), remaster->height());
+            if (zone && fresh) SDL_UpdateTexture(zone, nullptr, remaster->out.data(), remaster->width() * 4);
+            fresh = false;
+            const Uint8 c = Uint8(pictures.veil * 255 + .5f);
+            if (zone) { SDL_SetTextureColorMod(zone, c, c, c); SDL_RenderCopy(ren, zone, nullptr, &dst); }
         } else if (pictures.veil > 0) {
             const int zoom = std::clamp((dst.h + viewH - 1) / viewH, 2, 6), bw = VIEW_W / 2 * zoom, bh = viewH * zoom;
             if (!big || bw != bigW || bh != bigH) {
@@ -269,6 +290,7 @@ int main(int argc, char** argv) {
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Shadow of the Beast", (m->message + "\n\nF8 restarts, F7 loads your save.").c_str(), win);
         }
     }
+    if (unpack.joinable()) unpack.join();
     if (pad) SDL_GameControllerClose(pad);
     SDL_Quit();
     return 0;

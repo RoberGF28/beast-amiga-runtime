@@ -13,3 +13,6 @@ third_party/
 # Runtime files
 *.state
 screenshot_*.bmp
+
+# Made from the game's graphics
+*.pack

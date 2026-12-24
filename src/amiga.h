@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include "lha.h"
+#include "scene.h"
 
 struct CpuRegs {
     uint32_t d[8], a[8], pc, otherSp;       // otherSp: USP while in supervisor mode, SSP in user mode
@@ -108,6 +109,7 @@ public:
     static const int SOUND_HZ = 48000;
     std::string message;                    // why the machine stopped
     bool trace = false, blitlog = false;
+    Scene* scene = nullptr;                 // filled in while the machine runs, if set
     uint64_t instructions = 0;
 
     // Used by the CPU core.
@@ -145,6 +147,7 @@ private:
     void access(uint32_t a);
     void lineStart();
     void pixels();
+    void observe();
     bool bitplaneSlot();
     bool spriteSlot();
     bool copperSlot();

@@ -25,6 +25,7 @@ to the exe.
 |------------------|---------------------------------------|
 | F6 / F7          | Save / load the state (`beast.state`) |
 | F9               | Save a numbered state (`zone_1.state`) |
+| F10              | New or original graphics in the first zone |
 | F8               | Restart from the intro                |
 | F11, Alt+Enter   | Fullscreen                            |
 | F12              | Screenshot (BMP)                      |
@@ -48,6 +49,11 @@ off.
   screen and follows their fades. Delete a file to see the original picture, in plain
   pixels like the game.
 - Changes go through black, so an original picture never shows before its new one.
+
+- The first zone is drawn again with new graphics and a wider 16:9 view if `zone1.pack` is next to
+  the exe. The game itself runs unchanged: `src/remaster.cpp` reads what the Amiga is about to show
+  and puts the matching picture in its place. The pack derives from the game, so it is not in this
+  repository; `tools/zone1` makes it from your own saved states.
 
 The new pictures were made with the scripts in `tools/pictures`; each says how to run it.
 `scene.py` and `letters.py` make the first, `reflections.py` the second (both with Blender)
