@@ -3,7 +3,7 @@
 A small, dedicated Amiga 500 runtime for Windows that plays your own copy of
 *Shadow of the Beast* (Psygnosis, 1989) as a native program. It contains no game
 data and needs no Kickstart ROM. The game plays exactly as it did on the Amiga; what differs
-is the picture: 16:9, in high resolution, with the pictures of the intro redrawn.
+is the picture: 16:9, with the pictures of the intro redrawn in high resolution.
 
 ## Running
 
@@ -24,6 +24,7 @@ to the exe.
 | Key              | Runtime function                      |
 |------------------|---------------------------------------|
 | F6 / F7          | Save / load the state (`beast.state`) |
+| F9               | Save a numbered state (`zone_1.state`) |
 | F8               | Restart from the intro                |
 | F11, Alt+Enter   | Fullscreen                            |
 | F12              | Screenshot (BMP)                      |
@@ -42,12 +43,10 @@ Everything is 16:9, in the window and fullscreen. The game's 320 x 200 pixels fi
 makes them 11% wider than high; on a PAL television they were about 7% wider. Nothing is cut
 off.
 
-- The game is redrawn in high resolution as it plays: `hires.cpp` turns the steps of the
-  pixels into clean edges and lets neighbouring shades run into each other.
 - Three pictures of the intro are replaced by new ones of up to 2560 x 1440: `presents.jpg`,
   `reflections.jpg` and `landscape.jpg`. The runtime recognises the originals on the Amiga
-  screen and follows their fades. Delete a file to see the original picture, drawn like the
-  game.
+  screen and follows their fades. Delete a file to see the original picture, in plain
+  pixels like the game.
 - Changes go through black, so an original picture never shows before its new one.
 
 The new pictures were made with the scripts in `tools/pictures`; each says how to run it.
@@ -63,7 +62,6 @@ and `landscape.py` the third, from a picture of the original screen.
 - `whdload.cpp`: a replacement for the seven WHDLoad services the archive's loader
   calls.
 - `lha.cpp`: the archive reader.
-- `hires.cpp`: redraws the screen in high resolution.
 - `pictures.cpp`: recognises the intro's pictures and scales the new ones (`stb_image.h`,
   public domain, reads the JPEGs).
 - `main.cpp`: the window, sound output and controls (SDL2).

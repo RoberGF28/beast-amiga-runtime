@@ -7,7 +7,6 @@
 #include <iterator>
 #include <memory>
 #include "amiga.h"
-#include "hires.h"
 #include "pictures.h"
 
 namespace fs = std::filesystem;
@@ -90,7 +89,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < Pictures::COUNT; i++) pictures.load(i, readFile(dir / Pictures::FILES[i]));
     SDL_Texture* hd = nullptr;
     int hdOf = -1, hdW = 0, hdH = 0;
-    SDL_Texture* big = nullptr;             // the Amiga's screen redrawn in high resolution
+    SDL_Texture* big = nullptr;             // the Amiga's screen enlarged by a whole number
     int bigW = 0, bigH = 0, viewY = GAME_Y, viewH = GAME_H;
     std::vector<uint32_t> fine;
 
@@ -136,6 +135,16 @@ int main(int argc, char** argv) {
                     case SDLK_ESCAPE: m->key(0x45, down); break;
                     case SDLK_F6: if (down) { std::vector<uint8_t> s; m->saveState(s); if (!writeFile(stateFile, s)) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Shadow of the Beast", "Could not write beast.state", win); } break;
                     case SDLK_F7: if (down && fs::exists(stateFile)) { if (m->loadState(readFile(stateFile))) { told = false; pictures.inGame(); if (audio) SDL_ClearQueuedAudio(audio); } } break;
+                    case SDLK_F9:           // a numbered state: the memory with all graphics of this zone
+                        if (down) {
+                            fs::path p;
+                            int i = 0;
+                            do p = dir / ("zone_" + std::to_string(++i) + ".state"); while (fs::exists(p));
+                            std::vector<uint8_t> s;
+                            m->saveState(s);
+                            if (!writeFile(p, s)) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Shadow of the Beast", "Could not write the state", win);
+                        }
+                        break;
                     case SDLK_F8: if (down) { m->reset(); told = false; pictures.restart(); } break;
                     case SDLK_F11: if (down) setFull(!full); break;
                     case SDLK_RETURN: if (down && (e.key.keysym.mod & KMOD_ALT)) setFull(!full); break;
@@ -231,7 +240,14 @@ int main(int argc, char** argv) {
                 fresh = true;
             }
             if (big && fresh) {
-                hires(&m->fb[size_t(viewY) * Amiga::W + VIEW_X], Amiga::W, VIEW_W / 2, viewH, zoom, fine);
+                // Plain pixels: whole multiples here, and the exact 16:9 size when the texture is drawn.
+                fine.resize(size_t(bw) * bh);
+                for (int y = 0; y < bh; y++) {
+                    uint32_t* o = &fine[size_t(y) * bw];
+                    if (y % zoom) { memcpy(o, o - bw, size_t(bw) * 4); continue; }
+                    const uint32_t* p = &m->fb[size_t(viewY + y / zoom) * Amiga::W + VIEW_X];
+                    for (int x = 0; x < bw; x++) o[x] = p[x * 2 / zoom];
+                }
                 SDL_UpdateTexture(big, nullptr, fine.data(), bw * 4);
                 fresh = false;
             }
